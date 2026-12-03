@@ -203,8 +203,37 @@ CLIENT_ALIASES = {
     "frito-lay": "Frito-Lay",
     "fritolay": "Frito-Lay",
     "el supermarket": "El Supermarket",
-    "lancaster health group": "Lancaster Health Group",
+    "lancaster health group": "Lancaster Group Health",
+    "lancaster group health": "Lancaster Group Health",
 }
+
+
+# One spelling per jurisdiction, so "MD" and "Maryland" (or a stray space or
+# lowercase) never count as two. Unknown values are only trimmed.
+_STATE_NAMES = {
+    "md": "Maryland", "maryland": "Maryland",
+    "va": "Virginia", "virginia": "Virginia",
+    "dc": "Washington, D.C.", "washingtondc": "Washington, D.C.", "districtofcolumbia": "Washington, D.C.",
+    "washington": "Washington, D.C.",
+    "pa": "Pennsylvania", "pennsylvania": "Pennsylvania",
+    "wv": "West Virginia", "westvirginia": "West Virginia",
+    "de": "Delaware", "delaware": "Delaware",
+}
+
+
+def apply_state_aliases(df: pd.DataFrame) -> pd.DataFrame:
+    if df is None or df.empty or "State/Region" not in df.columns:
+        return df
+    df = df.copy()
+
+    def _fix(v):
+        if pd.isna(v):
+            return v
+        key = "".join(ch for ch in str(v).lower() if ch.isalpha())
+        return _STATE_NAMES.get(key, str(v).strip())
+
+    df["State/Region"] = df["State/Region"].map(_fix)
+    return df
 
 
 def apply_client_aliases(df: pd.DataFrame) -> pd.DataFrame:
@@ -255,8 +284,8 @@ def load_snapshot() -> WorkbookSnapshot:
         )
         timeline, pipeline = _local_fallback_snapshot()
 
-    timeline = apply_client_aliases(timeline)
-    pipeline = apply_client_aliases(pipeline)
+    timeline = apply_state_aliases(apply_client_aliases(timeline))
+    pipeline = apply_state_aliases(apply_client_aliases(pipeline))
 
     if timeline.empty:
         coverage = pd.DataFrame(columns=["State/Region", "Completed Visits"])

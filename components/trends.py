@@ -10,6 +10,7 @@ import numpy as np
 
 from services.money_view import gross_up, DAYS_PER_YEAR, WEEKS_PER_YEAR, MONTHS_PER_YEAR
 from services.tz import eastern_today_naive
+from services.group_config import CLIENT_LABELS, city_group_label, solo_city_label
 
 
 # Bars: every period / client / city is kept (no cap); VISIBLE_BARS show at
@@ -280,9 +281,9 @@ def _client_top7(timeline: pd.DataFrame, rank_by: str) -> list[dict]:
     )
     rows = [
         {
-            "label": CHART_CLIENT_LABEL_OVERRIDES.get(
+            "label": CLIENT_LABELS.get(
                 str(row["Client"]),
-                (str(row["Client"])[:8].upper() + "\u2026") if len(str(row["Client"])) > 8 else str(row["Client"]).upper(),
+                (str(row["Client"])[:6].upper() + "\u2026") if len(str(row["Client"])) > 7 else str(row["Client"]).upper(),
             ),
             "events": int(row["events"]),
             "revenue": round(row["revenue"]),
@@ -351,6 +352,7 @@ def _city_group_top7(timeline: pd.DataFrame, pipeline: pd.DataFrame | None, rank
     def _label(r: dict) -> str:
         if r["is_group"]:
             name = str(r["name"])
+            return city_group_label(name)
             if name in CHART_CITY_GROUP_LABEL_OVERRIDES:
                 return CHART_CITY_GROUP_LABEL_OVERRIDES[name]
             # A group with no explicit short name yet (one of the 6
@@ -363,10 +365,11 @@ def _city_group_top7(timeline: pd.DataFrame, pipeline: pd.DataFrame | None, rank
         # Standalone city - "City, ST" with the state dropped, same
         # convention used in ledger.py and the Journey page.
         raw = str(r["name"])
-        if raw in CHART_STANDALONE_CITY_OVERRIDES:
-            return CHART_STANDALONE_CITY_OVERRIDES[raw]
+        _solo = solo_city_label(raw)
+        if _solo:
+            return _solo
         city = raw.rsplit(",", 1)[0].strip() if "," in raw else raw
-        return (city[:8].upper() + "\u2026") if len(city) > 8 else city.upper()
+        return (city[:6].upper() + "\u2026") if len(city) > 7 else city.upper()
 
     # Real distinct days worked per group/city, computed from the UNION
     # of dates across all its members - NOT the sum of each member's own
@@ -431,7 +434,7 @@ def _chart(
             f'<div class="trend-bar-shape{record}" style="height:{height}px"></div>'
             "</div>"
         )
-        axis.append(f'<span>{escape(row["label"])}</span>')
+        axis.append(f'<span>{escape(row["label"]).replace(" ", "<br>")}</span>')
 
     # Month-over-month connectors (Career/Monthly only) - a small %
     # marker floating between each consecutive pair of bars (real

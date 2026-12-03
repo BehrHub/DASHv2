@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from services.groups import CLIENT_GROUPS, LOCATION_GROUPS
+from services.group_config import CLIENT_LABELS, city_group_label, solo_city_label
 
 START = pd.Timestamp("2026-04-20")
 MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -147,11 +148,7 @@ def build_v2_data(timeline: pd.DataFrame, pipeline: pd.DataFrame | None, today) 
     df["ckey"] = df["loc"].apply(lambda x: ("G:" + loc_group[x]) if x in loc_group else ("S:" + x))
 
     # ---- labels (chart-only; never touches data) ---------------------------
-    CLIENT_LBL = {"Dunkin'": "DNKN'", "Marshalls": "MARSH", "7-Eleven": "7-11", "Giant Food Stores": "GIANT",
-                  "Food Lion": "FOOD LION", "Senate Sergeant at Arms": "SGT. ARMS", "Hebrew Home GW": "HBRW HOME"}
-    CITY_GRP_LBL = {"Rockville": "ROCK", "Owings Mills": "O.MIL", "Elkridge": "ELK", "Arlington Greater": "ARL.G", "York": "YORK", "Bel Air": "BEL.A",
-                    "Annapolis": "ANNA", "Towson": "TOWS", "Glen Burnie": "GLN.B", "Largo": "LRGO", "Landover": "LNDVR"}
-    CITY_SOLO_LBL = {"Frederick, MD": "FRED", "Washington, DC": "D.C.", "College Park, MD": "C.PARK"}
+    CLIENT_LBL = CLIENT_LABELS
 
 
     def client_label(c):
@@ -167,10 +164,10 @@ def build_v2_data(timeline: pd.DataFrame, pipeline: pd.DataFrame | None, today) 
     def city_label(key):
         kind, name = key[0], key[2:]
         if kind == "G":
-            base = CITY_GRP_LBL.get(name) or (name.upper() if len(name) <= 6 else name.upper()[:6])
-            return base + " GRP"
-        if name in CITY_SOLO_LBL:
-            return CITY_SOLO_LBL[name]
+            return city_group_label(name)
+        _solo = solo_city_label(name)
+        if _solo:
+            return _solo
         city = name.split(",")[0].upper()
         return city if len(city) <= 7 else city[:6] + "."
 

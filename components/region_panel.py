@@ -19,7 +19,7 @@ from html import escape
 
 import pandas as pd
 
-from components.v2_pages import _cached_payload, _frame_fingerprint
+from components.v2_pages import _cached_payload, _frame_fingerprint, _group_sig
 from services.tz import eastern_today_naive
 
 _CSS = """
@@ -52,7 +52,7 @@ _CSS = """
 
 def build_region_panel(timeline: pd.DataFrame, pipeline: pd.DataFrame | None, next_label: str) -> str:
     payload = _cached_payload(
-        _frame_fingerprint(timeline) + "|" + _frame_fingerprint(pipeline),
+        _frame_fingerprint(timeline) + "|" + _frame_fingerprint(pipeline) + "|" + _group_sig(),
         pd.Timestamp(eastern_today_naive()).strftime("%Y-%m-%d"),
         "net",
         1.0,

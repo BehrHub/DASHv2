@@ -54,6 +54,15 @@ def _frame_fingerprint(frame: pd.DataFrame | None) -> str:
     return hashlib.sha1(raw).hexdigest()
 
 
+def _group_sig() -> str:
+    """Group choices + short names are part of the cache key, so a Settings change shows up at once."""
+    from services import groups as _g
+    from services.group_config import CLIENT_LABELS, CITY_LABELS, CITY_GROUP_LABELS
+    return repr((sorted((k, tuple(v)) for k, v in _g.CLIENT_GROUPS.items()),
+                 sorted((k, tuple(v)) for k, v in _g.LOCATION_GROUPS.items()),
+                 sorted(CLIENT_LABELS.items()), sorted(CITY_LABELS.items()), sorted(CITY_GROUP_LABELS.items())))
+
+
 @st.cache_data(show_spinner=False, ttl=300)
 def _cached_payload(fingerprint: str, today_iso: str, mode: str, share: float,
                     _timeline: pd.DataFrame, _pipeline: pd.DataFrame | None) -> str:
@@ -109,7 +118,7 @@ def render_v2_page(view: str, timeline: pd.DataFrame, pipeline: pd.DataFrame | N
     try:
         today = eastern_today_naive()
         payload = _cached_payload(
-            _frame_fingerprint(timeline) + "|" + _frame_fingerprint(pipeline),
+            _frame_fingerprint(timeline) + "|" + _frame_fingerprint(pipeline) + "|" + _group_sig(),
             pd.Timestamp(today).strftime("%Y-%m-%d"),
             mode,
             float(net_share()),

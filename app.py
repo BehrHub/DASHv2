@@ -12,10 +12,12 @@ from components.client_hub import render_client_standings
 from components.ledger import render_ledger_summary, render_ledger_breakdowns
 from components.rocket import render_back_to_top_rocket
 from components.v2_pages import render_v2_page
+from components.settings_page import render_settings_page, load_group_config
+from services.group_config import apply_config as apply_group_config
 from services.data_source import load_snapshot
 from services.metrics import build_executive_metrics
-from services.money_view import ANNUAL, GROSS, NET, NET_SHARE_DEFAULT, clean_net_share, net_share, set_net_share
-from services.sheets_store import SheetsUnavailable, read_setting, write_setting
+from services.money_view import ANNUAL, GROSS, NET, NET_SHARE_DEFAULT, set_net_share
+from services.sheets_store import read_setting
 
 
 ROOT = Path(__file__).resolve().parent
@@ -95,9 +97,23 @@ def render_header(active: str) -> None:
     """
     title_col, toggle_col = st.columns([5, 3])
     with title_col:
+        with st.container(horizontal=True, vertical_alignment="center", gap="small", key="title_row"):
+            st.markdown(
+                '<div class="app-header-word-row"><a class="app-header-word" '
+                'href="http://100.70.235.51:8091/barrister-splash.html" target="_self">BARRISTER</a></div>',
+                unsafe_allow_html=True,
+            )
+            if st.button("\u2699\uFE0F", key="nav_settings", help="Settings"):
+                st.query_params["view"] = "main" if active == "settings" else "settings"
+                st.rerun()
         st.markdown(
-            '<div class="app-header-word-row"><a class="app-header-word" '
-            'href="http://100.70.235.51:8091/barrister-splash.html" target="_self">BARRISTER</a></div>',
+            "<style>div.st-key-title_row{flex-wrap:nowrap !important;gap:6px !important;}"
+            "div.st-key-title_row .app-header-word{font-size:clamp(2.05rem,8.2vw,3.4rem) !important;}"
+            "div.st-key-nav_settings{flex:0 0 auto;width:auto !important;}"
+            "div.st-key-nav_settings button{background:transparent;border:0;box-shadow:none;"
+            "padding:0 2px;margin-top:6px;min-height:0;min-width:0;width:auto;font-size:22px;line-height:1;}"
+            + ("div.st-key-nav_settings button{filter:drop-shadow(0 0 6px #f472b6);}" if active == "settings" else "")
+            + "</style>",
             unsafe_allow_html=True,
         )
     with toggle_col:
@@ -142,35 +158,6 @@ def render_header(active: str) -> None:
                     if not is_active:
                         st.query_params["view"] = view
                         st.rerun()
-
-
-def render_net_share_setting() -> None:
-    """Low-key GROSS rate control at the very bottom of Ledger. The saved
-    value lives in the Sheet's Settings tab, so it survives reboots/pushes."""
-    with st.expander("\u2699\uFE0F Gross rate", expanded=False):
-        st.markdown(
-            '<div style="color:#f1f5f9;font-size:14px;line-height:1.45;margin-bottom:6px;">'
-            "Net share of gross. GROSS shows every net figure \u00F7 this number "
-            f"(now <b>{net_share():.2f}</b>: \uFF0465 net shows as \uFF04{65 / net_share():,.0f}). "
-            "ANNUALIZED then multiplies per-day figures \u00D7260, per-week \u00D752, per-month \u00D712.</div>",
-            unsafe_allow_html=True,
-        )
-        if st.session_state.get("net_share_local"):
-            st.markdown('<div style="color:#fde68a;font-size:13px;font-weight:700;">Sheets isn\u2019t connected, so this value only lasts for this session.</div>', unsafe_allow_html=True)
-        value = st.number_input("Net share (0.30 \u2013 1.00)", min_value=0.30, max_value=1.00,
-                                value=float(net_share()), step=0.01, format="%.2f", key="net_share_input")
-        if st.button("Save gross rate", key="net_share_save"):
-            v = clean_net_share(value)
-            if v is None:
-                st.error("Enter a number between 0.30 and 1.00.")
-                return
-            try:
-                write_setting("net_share", v)
-                st.session_state.pop("net_share_local", None)
-            except SheetsUnavailable as exc:
-                st.session_state["net_share_local"] = v
-            set_net_share(v)
-            st.rerun()
 
 
 def render_logo_studio_page(timeline: pd.DataFrame) -> None:
@@ -493,6 +480,8 @@ def main() -> None:
     # every GROSS / ANNUALIZED figure on every page. A session-only value
     # is used if Sheets isn't connected and the person saved one anyway.
     set_net_share(st.session_state.get("net_share_local") or read_setting("net_share", NET_SHARE_DEFAULT))
+    # Group assignments + short chart names saved on the Settings page.
+    apply_group_config(load_group_config())
     render_header(view)
     # NET / GROSS / ANNUALIZED — one universal switch, read after the header drew it.
     money_mode = _money_mode()
@@ -527,13 +516,14 @@ def main() -> None:
                        mode=money_mode, tab=initial_ledger_tab)
         # Financial closeout panel, moved to the bottom of the page.
         render_ledger_summary(snapshot.sheets["Timeline"], gross_view, annual=annual_view)
-        render_net_share_setting()
         render_back_to_top_rocket()
     elif view == "statsplus":
         # Merged page: the V2 stats (key stats, distributions, cumulative
         # revenue last) on top, the original STAT+ content below, unchanged.
         render_v2_page("statsv2", snapshot.sheets["Timeline"], snapshot.sheets["Pipeline"], mode=money_mode)
         render_stats_plus(snapshot.sheets["Timeline"], gross_view)
+    elif view == "settings":
+        render_settings_page(snapshot.sheets["Timeline"])
     elif view == "logostudio":
         render_logo_studio_page(snapshot.sheets["Timeline"])
     else:

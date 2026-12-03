@@ -828,7 +828,7 @@ function renderChart() {
       '<div class="bf"></div><div class="bv">' + mbar(chartM, vals[i]) + '</div></div>';
   }
   html += '</div></div></div><div class="xl" style="grid-template-columns:' + cols + '">';
-  for (i = 0; i < n; i++) html += '<div>' + esc(series[i].l).replace(" ", "<br>") + '</div>';
+  for (i = 0; i < n; i++) html += '<div>' + esc(series[i].l).replace(/ /g, "<br>") + '</div>';
   html += '</div>';
   var wantConn = (chartP === "Monthly" && chartM !== "Events") || chartP === "Career";
   if (wantConn) {
